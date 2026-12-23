@@ -18,7 +18,9 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "seed": "npx ts-node -r tsconfig-paths/register ../../scripts/seed.ts"
+    "seed": "npx ts-node -r tsconfig-paths/register ../../scripts/seed.ts",
+    "test:integration": "jest --config ./test/jest-integration.json --runInBand",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@elastic/elasticsearch": "^8.19.1",
