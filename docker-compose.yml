@@ -5,9 +5,13 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
-    env_file: .env
     environment:
       - NODE_ENV=development
+      - PORT=3000
+      - DATABASE_URL=postgresql://stylesense:stylesense@postgres:5432/stylesense
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
     depends_on:
       postgres:
         condition: service_healthy
@@ -23,8 +27,6 @@ services:
       start_period: 30s
     networks:
       - stylesense-net
-    volumes:
-      - ./apps/api/src:/app/src   # hot reload in dev
 
   web:
     build:
