@@ -14,13 +14,23 @@ export class StreamProducer {
 
   async publish(dto: TrackEventDto): Promise<void> {
     await this.redis.xadd(
-      STREAM_KEY, 'MAXLEN', '~', MAX_STREAM_LENGTH, '*',
-      'event_id',   dto.event_id,
-      'user_id',    dto.user_id,
-      'product_id', dto.product_id,
-      'event_type', dto.event_type,
-      'timestamp',  dto.timestamp,
-      'source',     dto.metadata.source,
+      STREAM_KEY,
+      'MAXLEN',
+      '~',
+      MAX_STREAM_LENGTH,
+      '*',
+      'event_id',
+      dto.event_id,
+      'user_id',
+      dto.user_id,
+      'product_id',
+      dto.product_id,
+      'event_type',
+      dto.event_type,
+      'timestamp',
+      dto.timestamp,
+      'source',
+      dto.metadata.source,
     );
   }
 }

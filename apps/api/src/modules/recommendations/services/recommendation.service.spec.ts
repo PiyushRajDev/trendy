@@ -13,7 +13,15 @@ describe('RecommendationService', () => {
     const module = await Test.createTestingModule({
       providers: [
         RecommendationService,
-        { provide: CacheService, useValue: { get: jest.fn(), set: jest.fn(), zRevRangeWithScores: jest.fn(), lRange: jest.fn() } },
+        {
+          provide: CacheService,
+          useValue: {
+            get: jest.fn(),
+            set: jest.fn(),
+            zRevRangeWithScores: jest.fn(),
+            lRange: jest.fn(),
+          },
+        },
         { provide: ProductService, useValue: { findByIds: jest.fn() } },
         { provide: DataSource, useValue: { query: jest.fn() } },
       ],
@@ -33,9 +41,17 @@ describe('RecommendationService', () => {
 
   it('returns trending for cold-start user (no recent history)', async () => {
     cache.get.mockResolvedValue(null);
-    cache.lRange.mockResolvedValue([]);               // no recent views
-    cache.zRevRangeWithScores.mockResolvedValue(['prod-1', '100', 'prod-2', '80']);
-    productService.findByIds.mockResolvedValue([{ id: 'prod-1' } as any, { id: 'prod-2' } as any]);
+    cache.lRange.mockResolvedValue([]); // no recent views
+    cache.zRevRangeWithScores.mockResolvedValue([
+      'prod-1',
+      '100',
+      'prod-2',
+      '80',
+    ]);
+    productService.findByIds.mockResolvedValue([
+      { id: 'prod-1' } as any,
+      { id: 'prod-2' } as any,
+    ]);
     const result = await service.getForUser('new-user');
     expect(result).toHaveLength(2);
   });

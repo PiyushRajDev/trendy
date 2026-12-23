@@ -1,4 +1,11 @@
-import { IsString, IsUUID, IsIn, IsISO8601, ValidateNested, IsObject } from 'class-validator';
+import {
+  IsString,
+  IsUUID,
+  IsIn,
+  IsISO8601,
+  ValidateNested,
+  IsObject,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 class EventMetaDto {

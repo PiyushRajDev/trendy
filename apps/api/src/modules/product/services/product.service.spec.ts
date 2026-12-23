@@ -19,12 +19,30 @@ describe('ProductService', () => {
     const module = await Test.createTestingModule({
       providers: [
         ProductService,
-        { provide: getRepositoryToken(Product), useValue: { save: jest.fn(), findOne: jest.fn(), createQueryBuilder: jest.fn(), create: jest.fn(), find: jest.fn() } },
-        { provide: getRepositoryToken(ProductVariant), useValue: { create: jest.fn(), save: jest.fn() } },
-        { provide: getRepositoryToken(ProductMetrics), useValue: { save: jest.fn() } },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: {
+            save: jest.fn(),
+            findOne: jest.fn(),
+            createQueryBuilder: jest.fn(),
+            create: jest.fn(),
+            find: jest.fn(),
+          },
+        },
+        {
+          provide: getRepositoryToken(ProductVariant),
+          useValue: { create: jest.fn(), save: jest.fn() },
+        },
+        {
+          provide: getRepositoryToken(ProductMetrics),
+          useValue: { save: jest.fn() },
+        },
         { provide: DataSource, useValue: { query: jest.fn() } },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
-        { provide: CacheService, useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() } },
+        {
+          provide: CacheService,
+          useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -35,7 +53,9 @@ describe('ProductService', () => {
   });
 
   it('findById returns cached product if available', async () => {
-    cacheService.get.mockResolvedValue(JSON.stringify({ id: '1', name: 'Test' }));
+    cacheService.get.mockResolvedValue(
+      JSON.stringify({ id: '1', name: 'Test' }),
+    );
     const result = await service.findById('1');
     expect(result).toEqual({ id: '1', name: 'Test' });
     expect(productRepo.findOne).not.toHaveBeenCalled();
@@ -53,13 +73,15 @@ describe('ProductService', () => {
   it('findById throws NotFoundException if not found', async () => {
     cacheService.get.mockResolvedValue(null);
     productRepo.findOne.mockResolvedValue(null);
-    await expect(service.findById('nonexistent')).rejects.toThrow(NotFoundException);
+    await expect(service.findById('nonexistent')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('update throws ConflictException on version mismatch', async () => {
     dataSource.query.mockResolvedValue([[], 0]);
     await expect(
-      service.update('1', { name: 'New', version: 1 } as any, 1)
+      service.update('1', { name: 'New', version: 1 }, 1),
     ).rejects.toThrow(ConflictException);
   });
 });

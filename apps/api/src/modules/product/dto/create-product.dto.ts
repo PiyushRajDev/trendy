@@ -1,4 +1,16 @@
-import { IsString, IsArray, IsOptional, IsUrl, ArrayMaxSize, IsNumber, Min, IsInt, IsNotEmpty, MaxLength, ValidateNested } from 'class-validator';
+import {
+  IsString,
+  IsArray,
+  IsOptional,
+  IsUrl,
+  ArrayMaxSize,
+  IsNumber,
+  Min,
+  IsInt,
+  IsNotEmpty,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateVariantDto {

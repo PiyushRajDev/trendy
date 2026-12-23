@@ -9,7 +9,8 @@ import { Product } from '../../product/entities/product.entity';
 export class SearchController {
   constructor(
     private readonly searchService: SearchService,
-    @InjectRepository(Product) private readonly productRepo: Repository<Product>,
+    @InjectRepository(Product)
+    private readonly productRepo: Repository<Product>,
   ) {}
 
   @Get()
@@ -19,7 +20,10 @@ export class SearchController {
 
   @Post('reindex')
   async reindex() {
-    const products = await this.productRepo.find({ where: { is_deleted: false }, relations: ['variants'] });
+    const products = await this.productRepo.find({
+      where: { is_deleted: false },
+      relations: ['variants'],
+    });
     await this.searchService.reindexAll(products);
     return { reindexed: products.length };
   }

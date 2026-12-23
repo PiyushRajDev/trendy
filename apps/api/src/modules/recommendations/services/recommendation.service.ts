@@ -5,11 +5,16 @@ import { Cron } from '@nestjs/schedule';
 import { CacheService } from '../../cache/services/cache.service';
 import { ProductService } from '../../product/services/product.service';
 
-const RECS_TTL = 300;   // 5 min
+const RECS_TTL = 300; // 5 min
 const DIRTY_KEY = 'v1:metrics:dirty-products';
 
 // In the same order as the columns in flushMetrics.
-const COUNTERS = ['product_views', 'product_clicks', 'add_to_carts', 'purchases'];
+const COUNTERS = [
+  'product_views',
+  'product_clicks',
+  'add_to_carts',
+  'purchases',
+];
 
 const counterKey = (counter: string, productId: string) =>
   `v1:metrics:${counter}:${productId}`;
@@ -29,21 +34,27 @@ export class RecommendationService {
     const cached = await this.cache.get(cacheKey);
     if (cached) return JSON.parse(cached);
 
-    const recentIds = await this.cache.lRange(`v1:user:${userId}:recent`, 0, 19);
-    const trending  = await this.getTrendingRaw(50);
+    const recentIds = await this.cache.lRange(
+      `v1:user:${userId}:recent`,
+      0,
+      19,
+    );
+    const trending = await this.getTrendingRaw(50);
 
     const scored = trending.map(({ id, score }) => ({
       id,
-      score: recentIds.includes(id) ? score * 1.2 : score,   // personalization boost
+      score: recentIds.includes(id) ? score * 1.2 : score, // personalization boost
     }));
     scored.sort((a, b) => b.score - a.score);
 
-    const topIds   = scored.slice(0, 10).map((p) => p.id);
+    const topIds = scored.slice(0, 10).map((p) => p.id);
     const products = await this.productService.findByIds(topIds);
 
     // Preserve score-sorted order (findByIds does not guarantee input order)
     const idIndex = new Map(topIds.map((id, i) => [id, i]));
-    products.sort((a, b) => (idIndex.get(a.id) ?? 999) - (idIndex.get(b.id) ?? 999));
+    products.sort(
+      (a, b) => (idIndex.get(a.id) ?? 999) - (idIndex.get(b.id) ?? 999),
+    );
 
     await this.cache.set(cacheKey, JSON.stringify(products), RECS_TTL);
     return products;
@@ -54,8 +65,14 @@ export class RecommendationService {
     return this.productService.findByIds(raw.map((r) => r.id));
   }
 
-  private async getTrendingRaw(limit: number): Promise<Array<{ id: string; score: number }>> {
-    const raw = await this.cache.zRevRangeWithScores('v1:trending:products', 0, limit - 1);
+  private async getTrendingRaw(
+    limit: number,
+  ): Promise<Array<{ id: string; score: number }>> {
+    const raw = await this.cache.zRevRangeWithScores(
+      'v1:trending:products',
+      0,
+      limit - 1,
+    );
     const result: Array<{ id: string; score: number }> = [];
     for (let i = 0; i < raw.length; i += 2) {
       result.push({ id: raw[i], score: parseFloat(raw[i + 1]) });

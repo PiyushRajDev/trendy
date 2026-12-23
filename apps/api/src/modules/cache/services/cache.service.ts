@@ -18,7 +18,11 @@ export class CacheService {
     }
   }
 
-  async setNX(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+  async setNX(
+    key: string,
+    value: string,
+    ttlSeconds: number,
+  ): Promise<boolean> {
     const result = await this.redis.set(key, value, 'EX', ttlSeconds, 'NX');
     return result === 'OK';
   }
@@ -39,7 +43,11 @@ export class CacheService {
     await this.redis.zincrby(key, increment, member);
   }
 
-  async zRevRangeWithScores(key: string, start: number, stop: number): Promise<string[]> {
+  async zRevRangeWithScores(
+    key: string,
+    start: number,
+    stop: number,
+  ): Promise<string[]> {
     return this.redis.zrevrange(key, start, stop, 'WITHSCORES');
   }
 
