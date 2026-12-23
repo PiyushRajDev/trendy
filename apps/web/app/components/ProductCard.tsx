@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import type { Product } from '../lib/api';
 
-export function ProductCard({ product }: { product: any }) {
+export function ProductCard({ product }: { product: Product }) {
   const minPrice = product.variants?.length
-    ? Math.min(...product.variants.map((v: any) => Number(v.price)))
-    : null;
+    ? Math.min(...product.variants.map((v) => Number(v.price)))
+    : (product.price ?? null);
 
   return (
     <Link href={`/products/${product.id}`} className="group block rounded-lg border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
@@ -19,7 +20,7 @@ export function ProductCard({ product }: { product: any }) {
           <p className="mt-1 text-indigo-600 font-semibold">₹{minPrice.toLocaleString('en-IN')}</p>
         )}
         <div className="mt-1 flex gap-1 flex-wrap">
-          {product.tags?.slice(0, 3).map((t: string) => (
+          {product.tags?.slice(0, 3).map((t) => (
             <span key={t} className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{t}</span>
           ))}
         </div>

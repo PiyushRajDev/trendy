@@ -1,15 +1,19 @@
 'use client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 export function SearchBar() {
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
+  const urlQuery = params.get('q') ?? '';
+  const [q, setQ] = useState(urlQuery);
 
-  useEffect(() => {
-    setQ(params.get('q') ?? '');
-  }, [params]);
+  // Follow back/forward navigation without overwriting what is being typed.
+  const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery);
+  if (urlQuery !== lastUrlQuery) {
+    setLastUrlQuery(urlQuery);
+    setQ(urlQuery);
+  }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
