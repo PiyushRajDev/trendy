@@ -15,6 +15,7 @@ async function bootstrap() {
 
   app.useGlobalInterceptors(new LoggingInterceptor(), new TransformInterceptor());
   app.enableCors();
+  app.enableShutdownHooks(); // lets the stream consumer finish on SIGTERM
 
   const port = process.env.PORT || 3000;
   await app.listen(port);

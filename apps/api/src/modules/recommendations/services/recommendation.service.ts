@@ -6,6 +6,13 @@ import { CacheService } from '../../cache/services/cache.service';
 import { ProductService } from '../../product/services/product.service';
 
 const RECS_TTL = 300;   // 5 min
+const DIRTY_KEY = 'v1:metrics:dirty-products';
+
+// In the same order as the columns in flushMetrics.
+const COUNTERS = ['product_views', 'product_clicks', 'add_to_carts', 'purchases'];
+
+const counterKey = (counter: string, productId: string) =>
+  `v1:metrics:${counter}:${productId}`;
 
 @Injectable()
 export class RecommendationService {
@@ -56,20 +63,25 @@ export class RecommendationService {
     return result;
   }
 
-  // Batch flush Redis metric counters → Postgres every 30s
+  // Moves the Redis counters into Postgres every 30s.
   @Cron('*/30 * * * * *')
   async flushMetrics(): Promise<void> {
-    const productIds = await this.cache.sMembers('v1:metrics:dirty-products');
-    if (!productIds.length) return;
+    const productIds = await this.cache.sMembers(DIRTY_KEY);
+    let flushed = 0;
 
-    const processed: string[] = [];
     for (const productId of productIds) {
-      const views     = parseFloat(await this.cache.getDel(`v1:metrics:product_views:${productId}`) ?? '0');
-      const clicks    = parseFloat(await this.cache.getDel(`v1:metrics:product_clicks:${productId}`) ?? '0');
-      const cartAdds  = parseFloat(await this.cache.getDel(`v1:metrics:add_to_carts:${productId}`) ?? '0');
-      const purchases = parseFloat(await this.cache.getDel(`v1:metrics:purchases:${productId}`) ?? '0');
+      // Clear the flag before reading. An event that lands in between sets it
+      // again, so its count is picked up by the next run.
+      await this.cache.sRem(DIRTY_KEY, productId);
 
-      if (views || clicks || cartAdds || purchases) {
+      const counts: number[] = [];
+      for (const counter of COUNTERS) {
+        const value = await this.cache.getDel(counterKey(counter, productId));
+        counts.push(Number(value ?? 0));
+      }
+      if (counts.every((count) => count === 0)) continue;
+
+      try {
         await this.dataSource.query(
           `INSERT INTO product_metrics
              (product_id, views_count, clicks_count, cart_adds_count, purchases_count, updated_at)
@@ -80,13 +92,21 @@ export class RecommendationService {
              cart_adds_count = product_metrics.cart_adds_count + EXCLUDED.cart_adds_count,
              purchases_count = product_metrics.purchases_count + EXCLUDED.purchases_count,
              updated_at      = NOW()`,
-          [productId, views, clicks, cartAdds, purchases],
+          [productId, ...counts],
         );
+        flushed++;
+      } catch (e) {
+        // The counters are already deleted, so put them back for the next run.
+        for (const [i, counter] of COUNTERS.entries()) {
+          if (counts[i]) {
+            await this.cache.incrBy(counterKey(counter, productId), counts[i]);
+          }
+        }
+        await this.cache.sAdd(DIRTY_KEY, productId);
+        this.logger.error(`Could not save metrics for ${productId}: ${e}`);
       }
-      processed.push(productId);
     }
 
-    await this.cache.sRem('v1:metrics:dirty-products', ...processed);
-    if (processed.length) this.logger.debug(`Flushed metrics for ${processed.length} products`);
+    if (flushed) this.logger.debug(`Flushed metrics for ${flushed} products`);
   }
 }

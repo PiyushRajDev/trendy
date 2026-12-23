@@ -104,13 +104,15 @@ export class ProductService {
   async update(id: string, dto: UpdateProductDto, expectedVersion: number): Promise<Product> {
     const result = await this.dataSource.query(
       `UPDATE products
-       SET name=$1, brand=$2, category=$3, tags=$4, image_url=$5,
+       SET name=COALESCE($1, name), brand=COALESCE($2, brand),
+           category=COALESCE($3, category), tags=COALESCE($4, tags),
+           image_url=COALESCE($5, image_url),
            version=version+1, updated_at=NOW()
        WHERE id=$6 AND version=$7 AND is_deleted=false
        RETURNING *`,
       [
-        dto.name, dto.brand, dto.category,
-        dto.tags ?? [], dto.image_url ?? null,
+        dto.name ?? null, dto.brand ?? null, dto.category ?? null,
+        dto.tags ?? null, dto.image_url ?? null,
         id, expectedVersion,
       ],
     );

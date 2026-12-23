@@ -31,8 +31,8 @@ export class CacheService {
     return this.redis.getdel(key);
   }
 
-  async incrByFloat(key: string, increment: number): Promise<void> {
-    await this.redis.incrbyfloat(key, increment);
+  async incrBy(key: string, increment: number): Promise<void> {
+    await this.redis.incrby(key, increment);
   }
 
   async zIncrBy(key: string, increment: number, member: string): Promise<void> {

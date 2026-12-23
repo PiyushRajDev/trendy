@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsNumber, Min, IsIn, IsInt } from 'class-validator';
+import { IsOptional, IsString, IsNumber, Min, Max, IsIn, IsInt } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class SearchQueryDto {
@@ -34,11 +34,13 @@ export class SearchQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100) // Elasticsearch rejects results past the first 10,000
   page?: number = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   limit?: number = 20;
 }

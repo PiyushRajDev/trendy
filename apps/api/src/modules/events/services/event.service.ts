@@ -19,7 +19,14 @@ export class EventService {
     const isNew = await this.cache.setNX(dedupKey, '1', DEDUP_TTL);
     if (!isNew) return;
 
-    await this.producer.publish(dto);
+    try {
+      await this.producer.publish(dto);
+    } catch (e) {
+      // Otherwise the client's retry would be treated as a duplicate and dropped.
+      await this.cache.del(dedupKey);
+      throw e;
+    }
+
     this.publisher.emit(dto);
   }
 }
