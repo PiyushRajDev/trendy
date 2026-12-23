@@ -55,7 +55,9 @@ describe('StreamConsumer (real Redis)', () => {
   it('counts one purchase as one, and weights it only for trending', async () => {
     await consumer.onModuleInit();
     await publish('purchase');
-    await until(async () => (await redis.scard('v1:metrics:dirty-products')) > 0);
+    await until(
+      async () => (await redis.scard('v1:metrics:dirty-products')) > 0,
+    );
 
     expect(await redis.get(`v1:metrics:purchases:${PRODUCT}`)).toBe('1');
     expect(await redis.zscore('v1:trending:products', PRODUCT)).toBe('10');
