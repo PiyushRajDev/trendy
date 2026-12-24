@@ -1,118 +1,80 @@
-# StyleSense 👗
+# StyleSense
 
-StyleSense is a modern, high-performance Fashion Recommendation & Search Engine built with a modular monorepo architecture. It features a complete e-commerce backend powered by NestJS and a responsive frontend built with Next.js 14.
+Fashion search and recommendations. A NestJS API keeps the catalogue in Postgres, serves search from Elasticsearch, and turns user behaviour into trending and personal recommendations through Redis Streams. A Next.js app sits on top.
 
-The system is designed for high-scale retail operations, utilizing Elasticsearch for lightning-fast catalog search, Redis Streams for durable user behavior tracking, and PostgreSQL as the reliable source of truth.
+It is a learning project, not a production store. See [known limits](#known-limits).
 
-## 🏗 Architecture
+## How it works
 
-StyleSense employs a modular monolith architecture running in a unified runtime separated by well-defined module boundaries:
+```
+POST /events ──> dedup (Redis SET NX) ──> Redis Stream
+                                             │ consumer group
+                                             ▼
+                       trending set · recent views · metric counters
+                                             │ every 30s
+                                             ▼
+                                          Postgres
 
-- **Product Module**: Manages product CRUD operations, SKU-level variants, and optimistic locking to prevent race conditions during updates.
-- **Search Module**: Integrates with Elasticsearch 8. Features real-time catalog syncing via internal events and provides faceted searching with weights and boosts.
-- **Events Module**: Collects user behavioral events (views, cart adds, purchases). Pushes securely onto Redis Streams for asynchronous decoupling.
-- **Recommendations Module**: Calculates user-specific recommendations in real-time utilizing Redis sorted sets, factoring in recency scoring and exploring new inventory.
-- **Cache Module**: Wrapper around `ioredis` handling cache-aside patterns, sets, and lists.
-- **Frontend App**: Next.js 14 server components shell with rich client-side search facets and interaction tracking.
-
-## 🛠 Tech Stack
-
-- **Backend**: NestJS 10, TypeScript 5, TypeORM 0.3
-- **Frontend**: Next.js 14 (App Router), Tailwind CSS
-- **Database**: PostgreSQL 15
-- **Search Engine**: Elasticsearch 8.11
-- **Real-Time Data**: Redis 7 (Sorted Sets, Streams)
-- **Deployment**: Docker Compose
-
-## 🚀 Quickstart Guide
-
-### Prerequisites
-Make sure you have Node 20+, Docker, and Docker Compose installed.
-
-### 1. Environment Setup
-
-Clone the project and copy the `.env.example` file to create your environment variables:
-
-```bash
-cp .env.example .env
-cp .env apps/api/.env
-cp .env apps/web/.env
+PUT /products ──> Postgres (version check) ──> event ──> Elasticsearch
+GET /search   ──> Elasticsearch
 ```
 
-### 2. Run the Infrastructure Layer
+Decisions worth knowing about:
 
-Start PostgreSQL, Redis, and Elasticsearch using Docker Compose:
+- **The stream consumer has its own Redis connection.** `XREADGROUP BLOCK` holds a connection until something arrives. When it shared the cache's client, each cache read took 1,958 ms on an idle local Redis. On a separate connection it takes about 1 ms.
+- **Updates and the acknowledgement are one transaction.** If the connection drops part way through, the event is retried without being counted twice.
+- **Redis transactions do not roll back.** If a command is rejected, the event goes to `stream:events:dead` for inspection instead of being lost.
+- **Product updates use a version number.** A write based on stale data gets a 409 instead of overwriting someone else's change.
+
+## Run it
+
+You need Node 22 and Docker.
 
 ```bash
+cp .env.example apps/api/.env
 docker compose up -d postgres redis elasticsearch
+
+cd apps/api && npm install
+npm run start:dev          # http://localhost:3000, creates the tables
+
+# in another terminal, once the API is up
+cd apps/api && npm run seed
+cd ../web && npm install
+npm run dev                # http://localhost:3001
 ```
 
-### 3. Install Dependencies
+`docker compose up --build` runs the whole stack in containers.
 
-Install packages for both the API and Web apps:
+## Tests
 
-```bash
-npm install -w api
-npm install -w web
-```
-
-### 4. Start the Application
-
-You can start the NestJS backend and Next.js frontend in development mode.
-
-**Terminal 1 (Backend API):**
 ```bash
 cd apps/api
-npm run start:dev
-```
-*The API will start at `http://localhost:3000` and automatically synchronize the PostgreSQL schema on its first run.*
+npm test                   # unit tests, no services needed
 
-**Terminal 2 (Frontend Web):**
-```bash
-cd apps/web
-npm run dev
-```
-*The frontend will run at `http://localhost:3001`.*
-
-## 📦 Seeding Sample Data
-
-To populate your database and Elasticsearch index with some initial fashion items (required for search and recommendations to work properly):
-
-```bash
-# Ensure the API is running, then run:
-cd apps/api
-npm run seed
+# empties the Redis database and Postgres schema it is pointed at
+TEST_REDIS_URL=redis://localhost:6380/15 \
+TEST_DATABASE_URL=postgresql://stylesense:stylesense@localhost:5433/stylesense_test \
+npm run test:integration
 ```
 
-This will:
-- Create 8 generic products with multiple SKUs/variants.
-- Persist them into PostgreSQL.
-- Trigger an event emitter to re-index all created products into Elasticsearch.
+The integration tests need a separate database: `docker compose exec postgres createdb -U stylesense stylesense_test`. CI runs both suites on every pull request.
 
-## 🌐 API Verification & Smoke Tests
+## API
 
-You can test that the system and recommendation engine are functioning properly by running these commands:
+| Method | Path | |
+|---|---|---|
+| `GET` | `/search?q=&category=&brand=&minPrice=&maxPrice=&sort=&page=&limit=` | Search |
+| `POST` | `/search/reindex` | Rebuild the index from Postgres |
+| `GET` `POST` | `/products` | List (cursor pagination), create |
+| `GET` `PUT` `DELETE` | `/products/:id` | `PUT` needs the current `version` |
+| `POST` | `/events` | Track a view, click, cart add or purchase |
+| `GET` | `/recommendations/trending`, `/recommendations/:userId` | Trending, or personal to one user |
+| `GET` | `/health/live`, `/health/ready` | `ready` is 503 if a dependency is down |
 
-**Check Backend Health:**
-```bash
-curl -s http://localhost:3000/health/ready
-```
+## Known limits
 
-**Search the Catalog:**
-```bash
-curl -s "http://localhost:3000/search?q=kurta" | jq
-```
-
-**Track a Purchase Event:**
-```bash
-# Get a product ID first to test the streaming backend
-PROD_ID=$(curl -s http://localhost:3000/products | jq -r '.data.items[0].id')
-
-# Simulate a purchase event
-curl -s -X POST http://localhost:3000/events \
-  -H "Content-Type: application/json" \
-  -d "{\"event_id\":\"$(uuidgen)\",\"user_id\":\"demo-user\",\"product_id\":\"$PROD_ID\",\"event_type\":\"purchase\",\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"metadata\":{\"source\":\"docs\"}}"
-```
-
-## 📝 License
-StyleSense is totally open-source and free to customize. See `LICENSE` for details.
+- **There is no authentication.** Anyone who can reach the API can edit products and reindex. Do not expose it publicly.
+- Tables come from TypeORM `synchronize`. A real deployment needs migrations.
+- "Personalised" means trending products, with a 20% boost for ones the user viewed recently. There is no model behind it.
+- Trending scores expire after 15 quiet minutes, but do not fade while events keep arriving.
+- Search is not covered by automated tests, because CI does not run Elasticsearch.

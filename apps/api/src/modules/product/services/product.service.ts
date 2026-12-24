@@ -1,5 +1,7 @@
 import {
-  Injectable, NotFoundException, ConflictException,
+  Injectable,
+  NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
@@ -17,9 +19,12 @@ const PRODUCT_TTL = 3600;
 @Injectable()
 export class ProductService {
   constructor(
-    @InjectRepository(Product) private readonly productRepo: Repository<Product>,
-    @InjectRepository(ProductVariant) private readonly variantRepo: Repository<ProductVariant>,
-    @InjectRepository(ProductMetrics) private readonly metricsRepo: Repository<ProductMetrics>,
+    @InjectRepository(Product)
+    private readonly productRepo: Repository<Product>,
+    @InjectRepository(ProductVariant)
+    private readonly variantRepo: Repository<ProductVariant>,
+    @InjectRepository(ProductMetrics)
+    private readonly metricsRepo: Repository<ProductMetrics>,
     private readonly dataSource: DataSource,
     private readonly eventEmitter: EventEmitter2,
     private readonly cache: CacheService,
@@ -38,7 +43,10 @@ export class ProductService {
 
       if (dto.variants?.length) {
         const variants = dto.variants.map((v) =>
-          manager.create(ProductVariant, { ...v, product: { id: savedProduct.id } }),
+          manager.create(ProductVariant, {
+            ...v,
+            product: { id: savedProduct.id },
+          }),
         );
         await manager.save(ProductVariant, variants);
       }
@@ -75,7 +83,9 @@ export class ProductService {
     });
   }
 
-  async findAll(dto: ListProductsDto): Promise<{ items: Product[]; total: number; nextCursor: string | null }> {
+  async findAll(
+    dto: ListProductsDto,
+  ): Promise<{ items: Product[]; total: number; nextCursor: string | null }> {
     const { limit = 20, cursor, category, brand } = dto;
 
     const qb = this.productRepo
@@ -88,11 +98,16 @@ export class ProductService {
     if (brand) qb.andWhere('p.brand = :brand', { brand });
     if (cursor) qb.andWhere('p.id > :cursor', { cursor });
 
-    const countQb = this.productRepo.createQueryBuilder('p').where('p.is_deleted = false');
+    const countQb = this.productRepo
+      .createQueryBuilder('p')
+      .where('p.is_deleted = false');
     if (category) countQb.andWhere('p.category = :category', { category });
     if (brand) countQb.andWhere('p.brand = :brand', { brand });
 
-    const [items, total] = await Promise.all([qb.getMany(), countQb.getCount()]);
+    const [items, total] = await Promise.all([
+      qb.getMany(),
+      countQb.getCount(),
+    ]);
 
     const hasMore = items.length > limit;
     if (hasMore) items.pop();
@@ -101,21 +116,33 @@ export class ProductService {
     return { items, total, nextCursor };
   }
 
-  async update(id: string, dto: UpdateProductDto, expectedVersion: number): Promise<Product> {
+  async update(
+    id: string,
+    dto: UpdateProductDto,
+    expectedVersion: number,
+  ): Promise<Product> {
     const result = await this.dataSource.query(
       `UPDATE products
-       SET name=$1, brand=$2, category=$3, tags=$4, image_url=$5,
+       SET name=COALESCE($1, name), brand=COALESCE($2, brand),
+           category=COALESCE($3, category), tags=COALESCE($4, tags),
+           image_url=COALESCE($5, image_url),
            version=version+1, updated_at=NOW()
        WHERE id=$6 AND version=$7 AND is_deleted=false
        RETURNING *`,
       [
-        dto.name, dto.brand, dto.category,
-        dto.tags ?? [], dto.image_url ?? null,
-        id, expectedVersion,
+        dto.name ?? null,
+        dto.brand ?? null,
+        dto.category ?? null,
+        dto.tags ?? null,
+        dto.image_url ?? null,
+        id,
+        expectedVersion,
       ],
     );
     if (!result[0]?.length) {
-      throw new ConflictException('Version mismatch — concurrent update detected');
+      throw new ConflictException(
+        'Version mismatch — concurrent update detected',
+      );
     }
 
     await this.cache.del(`v1:product:${id}`);

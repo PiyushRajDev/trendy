@@ -25,7 +25,10 @@ describe('EventService', () => {
         EventService,
         { provide: StreamProducer, useValue: { publish: jest.fn() } },
         { provide: EventPublisher, useValue: { emit: jest.fn() } },
-        { provide: CacheService, useValue: { setNX: jest.fn() } },
+        {
+          provide: CacheService,
+          useValue: { setNX: jest.fn(), del: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -37,15 +40,23 @@ describe('EventService', () => {
 
   it('tracks new event — publishes to stream and emits locally', async () => {
     cache.setNX.mockResolvedValue(true);
-    await service.track(dto as any);
+    await service.track(dto);
     expect(producer.publish).toHaveBeenCalledWith(dto);
     expect(publisher.emit).toHaveBeenCalledWith(dto);
   });
 
   it('silently drops duplicate event', async () => {
     cache.setNX.mockResolvedValue(false);
-    await service.track(dto as any);
+    await service.track(dto);
     expect(producer.publish).not.toHaveBeenCalled();
+    expect(publisher.emit).not.toHaveBeenCalled();
+  });
+
+  it('lets the client retry when publishing fails', async () => {
+    cache.setNX.mockResolvedValue(true);
+    producer.publish.mockRejectedValue(new Error('redis down'));
+    await expect(service.track(dto)).rejects.toThrow('redis down');
+    expect(cache.del).toHaveBeenCalledWith(`v1:event-dedup:${dto.event_id}`);
     expect(publisher.emit).not.toHaveBeenCalled();
   });
 });

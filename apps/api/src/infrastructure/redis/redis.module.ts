@@ -1,4 +1,10 @@
-import { Module, Global, OnModuleDestroy, Inject, Logger } from '@nestjs/common';
+import {
+  Module,
+  Global,
+  OnModuleDestroy,
+  Inject,
+  Logger,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 

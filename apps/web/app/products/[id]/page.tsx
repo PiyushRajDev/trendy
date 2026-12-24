@@ -26,16 +26,16 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <p className="text-sm text-gray-500 mt-1">{product.category}</p>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            {product.tags?.map((t: string) => (
+            {product.tags?.map((t) => (
               <span key={t} className="text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full">{t}</span>
             ))}
           </div>
 
-          {product.variants?.length > 0 && (
+          {product.variants && product.variants.length > 0 && (
             <div className="mt-6">
               <p className="text-sm font-medium text-gray-700 mb-2">Available variants</p>
               <div className="space-y-2">
-                {product.variants.map((v: any) => (
+                {product.variants.map((v) => (
                   <div key={v.id} className="flex justify-between items-center border border-gray-200 rounded-lg px-3 py-2 text-sm">
                     <span className="text-gray-700">{v.size && `Size ${v.size}`}{v.color && ` · ${v.color}`}</span>
                     <span className="font-semibold text-indigo-600">₹{Number(v.price).toLocaleString('en-IN')}</span>

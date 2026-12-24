@@ -15,7 +15,9 @@ export class SearchService implements OnModuleInit {
     try {
       await this.ensureIndex();
     } catch (err) {
-      this.logger.warn(`Failed to ensure ES index at startup (will retry on next request): ${err}`);
+      this.logger.warn(
+        `Failed to ensure ES index at startup (will retry on next request): ${err}`,
+      );
     }
   }
 
@@ -27,16 +29,16 @@ export class SearchService implements OnModuleInit {
       index: INDEX,
       mappings: {
         properties: {
-          id:               { type: 'keyword' },
-          name:             { type: 'text', fields: { keyword: { type: 'keyword' } } },
-          brand:            { type: 'keyword' },
-          category:         { type: 'keyword' },
-          tags:             { type: 'keyword' },
-          price:            { type: 'float' },
-          rating:           { type: 'float' },
+          id: { type: 'keyword' },
+          name: { type: 'text', fields: { keyword: { type: 'keyword' } } },
+          brand: { type: 'keyword' },
+          category: { type: 'keyword' },
+          tags: { type: 'keyword' },
+          price: { type: 'float' },
+          rating: { type: 'float' },
           popularity_score: { type: 'float' },
-          is_deleted:       { type: 'boolean' },
-          created_at:       { type: 'date' },
+          is_deleted: { type: 'boolean' },
+          created_at: { type: 'date' },
         },
       },
     });
@@ -52,16 +54,16 @@ export class SearchService implements OnModuleInit {
       index: INDEX,
       id: product.id,
       document: {
-        id:               product.id,
-        name:             product.name,
-        brand:            product.brand,
-        category:         product.category,
-        tags:             product.tags ?? [],
-        price:            minPrice,
-        rating:           product.rating ?? 0,
+        id: product.id,
+        name: product.name,
+        brand: product.brand,
+        category: product.category,
+        tags: product.tags ?? [],
+        price: minPrice,
+        rating: product.rating ?? 0,
         popularity_score: product.popularity_score ?? 0,
-        is_deleted:       product.is_deleted ?? false,
-        created_at:       product.created_at,
+        is_deleted: product.is_deleted ?? false,
+        created_at: product.created_at,
       },
     });
   }
@@ -80,15 +82,32 @@ export class SearchService implements OnModuleInit {
   }
 
   async search(dto: SearchQueryDto) {
-    const { q, category, brand, minPrice, maxPrice, sort = 'relevance', page = 1, limit = 20 } = dto;
+    const {
+      q,
+      category,
+      brand,
+      minPrice,
+      maxPrice,
+      sort = 'relevance',
+      page = 1,
+      limit = 20,
+    } = dto;
 
     const must: any[] = q
-      ? [{ multi_match: { query: q, fields: ['name^3', 'brand^2', 'category', 'tags'], fuzziness: 'AUTO' } }]
+      ? [
+          {
+            multi_match: {
+              query: q,
+              fields: ['name^3', 'brand^2', 'category', 'tags'],
+              fuzziness: 'AUTO',
+            },
+          },
+        ]
       : [{ match_all: {} }];
 
     const filter: any[] = [{ term: { is_deleted: false } }];
     if (category) filter.push({ term: { category } });
-    if (brand)    filter.push({ term: { brand } });
+    if (brand) filter.push({ term: { brand } });
     if (minPrice !== undefined || maxPrice !== undefined) {
       filter.push({
         range: {
@@ -107,8 +126,22 @@ export class SearchService implements OnModuleInit {
         function_score: {
           query,
           functions: [
-            { field_value_factor: { field: 'rating', factor: 1.2, missing: 1, modifier: 'log1p' } },
-            { field_value_factor: { field: 'popularity_score', factor: 0.05, missing: 0, modifier: 'log1p' } },
+            {
+              field_value_factor: {
+                field: 'rating',
+                factor: 1.2,
+                missing: 1,
+                modifier: 'log1p',
+              },
+            },
+            {
+              field_value_factor: {
+                field: 'popularity_score',
+                factor: 0.05,
+                missing: 0,
+                modifier: 'log1p',
+              },
+            },
           ],
           score_mode: 'sum',
           boost_mode: 'multiply',
@@ -116,10 +149,14 @@ export class SearchService implements OnModuleInit {
       };
     }
 
-    const sortDef: any[] = sort === 'price_asc'  ? [{ price: 'asc' }]
-                         : sort === 'price_desc' ? [{ price: 'desc' }]
-                         : sort === 'popularity' ? [{ popularity_score: 'desc' }]
-                         : [{ _score: 'desc' }];
+    const sortDef: any[] =
+      sort === 'price_asc'
+        ? [{ price: 'asc' }]
+        : sort === 'price_desc'
+          ? [{ price: 'desc' }]
+          : sort === 'popularity'
+            ? [{ popularity_score: 'desc' }]
+            : [{ _score: 'desc' }];
 
     const response = await this.es.search({
       index: INDEX,
@@ -148,10 +185,16 @@ export class SearchService implements OnModuleInit {
       return [
         { index: { _index: INDEX, _id: p.id } },
         {
-          id: p.id, name: p.name, brand: p.brand, category: p.category,
-          tags: p.tags ?? [], price: minPrice,
-          rating: p.rating ?? 0, popularity_score: p.popularity_score ?? 0,
-          is_deleted: p.is_deleted, created_at: p.created_at,
+          id: p.id,
+          name: p.name,
+          brand: p.brand,
+          category: p.category,
+          tags: p.tags ?? [],
+          price: minPrice,
+          rating: p.rating ?? 0,
+          popularity_score: p.popularity_score ?? 0,
+          is_deleted: p.is_deleted,
+          created_at: p.created_at,
         },
       ];
     });
@@ -159,8 +202,13 @@ export class SearchService implements OnModuleInit {
     if (result.errors) {
       const failed = result.items
         .filter((item: any) => item.index?.error)
-        .map((item: any) => ({ id: item.index?._id, error: item.index?.error?.reason }));
-      this.logger.error(`Bulk reindex had ${failed.length} failures: ${JSON.stringify(failed)}`);
+        .map((item: any) => ({
+          id: item.index?._id,
+          error: item.index?.error?.reason,
+        }));
+      this.logger.error(
+        `Bulk reindex had ${failed.length} failures: ${JSON.stringify(failed)}`,
+      );
     }
     this.logger.log(`Reindexed ${products.length} products`);
   }

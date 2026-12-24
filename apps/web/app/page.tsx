@@ -23,8 +23,8 @@ export default async function HomePage({ searchParams }: PageProps) {
     sort:     sp.sort,
   });
 
-  const products: any[] = result.data ?? [];
-  const total: number   = result.meta?.total ?? 0;
+  const products = result.data ?? [];
+  const total = result.meta?.total ?? 0;
 
   return (
     <main className="max-w-7xl mx-auto px-4 py-8">

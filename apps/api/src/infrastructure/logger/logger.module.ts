@@ -11,8 +11,9 @@ import * as winston from 'winston';
           format: winston.format.combine(
             winston.format.timestamp(),
             winston.format.colorize(),
-            winston.format.printf(({ timestamp, level, message, context }) =>
-              `${timestamp} [${context ?? 'App'}] ${level}: ${message}`,
+            winston.format.printf(
+              ({ timestamp, level, message, context }) =>
+                `${timestamp} [${context ?? 'App'}] ${level}: ${message}`,
             ),
           ),
         }),

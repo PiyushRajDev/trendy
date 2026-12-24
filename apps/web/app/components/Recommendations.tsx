@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { getRecommendations } from '../lib/api';
+import { getRecommendations, type Product } from '../lib/api';
 import { getUserId } from '../lib/user-id';
 import { ProductCard } from './ProductCard';
 
 export function Recommendations({ title = 'You May Also Like' }: { title?: string }) {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     const userId = getUserId();
